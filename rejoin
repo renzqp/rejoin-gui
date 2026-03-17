@@ -1,0 +1,236 @@
+-- ==============================
+-- SERVICES
+-- ==============================
+
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local placeId = game.PlaceId
+local jobId = game.JobId
+
+-- ==============================
+-- SERVER HOP FUNCTION
+-- ==============================
+
+local function getServers()
+
+    local servers = {}
+
+    local success, result = pcall(function()
+        return game:HttpGet(
+            "https://games.roblox.com/v1/games/"..
+            placeId..
+            "/servers/Public?sortOrder=Asc&limit=100"
+        )
+    end)
+
+    if success then
+
+        local data = HttpService:JSONDecode(result)
+
+        for _,server in pairs(data.data) do
+            if server.playing > 0 and server.id ~= jobId then
+                table.insert(servers, server.id)
+            end
+        end
+
+    end
+
+    return servers
+
+end
+
+
+local function hopServer()
+
+    local servers = getServers()
+
+    if #servers > 0 then
+        local randomServer = servers[math.random(1,#servers)]
+        TeleportService:TeleportToPlaceInstance(placeId, randomServer, player)
+    end
+
+end
+
+
+-- ==============================
+-- HOP IF LAST PLAYER
+-- ==============================
+
+local function checkAlone()
+
+    if #Players:GetPlayers() == 1 then
+        hopServer()
+    end
+
+end
+
+Players.PlayerRemoving:Connect(function()
+    task.wait(1)
+    checkAlone()
+end)
+
+checkAlone()
+
+
+-- ==============================
+-- AUTO REJOIN AFTER 45 MINUTES
+-- ==============================
+
+task.spawn(function()
+
+    task.wait(2700) -- 45 minutes
+
+    TeleportService:Teleport(placeId, player)
+
+end)
+
+
+-- ==============================
+-- AUTO REJOIN IF KICKED / ERROR
+-- ==============================
+
+task.spawn(function()
+
+    while true do
+        task.wait(3)
+
+        local promptGui = CoreGui:FindFirstChild("RobloxPromptGui")
+
+        if promptGui then
+
+            local overlay = promptGui:FindFirstChild("promptOverlay")
+
+            if overlay then
+
+                local errorPrompt = overlay:FindFirstChild("ErrorPrompt")
+
+                if errorPrompt and errorPrompt.Visible then
+                    TeleportService:Teleport(placeId, player)
+                end
+
+            end
+
+        end
+
+    end
+
+end)
+
+-- ==============================
+-- SERVICES
+-- ==============================
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local placeId = game.PlaceId
+local jobId = game.JobId
+
+-- ==============================
+-- SERVER HOP FUNCTION
+-- ==============================
+local function getServers()
+    local servers = {}
+    local success, result = pcall(function()
+        return game:HttpGet(
+            "https://games.roblox.com/v1/games/"..
+            placeId..
+            "/servers/Public?sortOrder=Asc&limit=100"
+        )
+    end)
+
+    if success then
+        local data = HttpService:JSONDecode(result)
+        for _,server in pairs(data.data) do
+            if server.playing > 0 and server.id ~= jobId then
+                table.insert(servers, server.id)
+            end
+        end
+    end
+
+    return servers
+end
+
+local function hopServer()
+    local servers = getServers()
+    if #servers > 0 then
+        local randomServer = servers[math.random(1,#servers)]
+        TeleportService:TeleportToPlaceInstance(placeId, randomServer, player)
+    end
+end
+
+-- ==============================
+-- HOP IF LAST PLAYER
+-- ==============================
+local function checkAlone()
+    if #Players:GetPlayers() == 1 then
+        hopServer()
+    end
+end
+
+Players.PlayerRemoving:Connect(function()
+    task.wait(1)
+    checkAlone()
+end)
+
+checkAlone()
+
+-- ==============================
+-- CREATE TIMER GUI
+-- ==============================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "RejoinTimerGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = CoreGui
+
+local timerLabel = Instance.new("TextLabel")
+timerLabel.Size = UDim2.new(0, 250, 0, 50)
+timerLabel.Position = UDim2.new(0.5, -125, 0, 10) -- top-center
+timerLabel.BackgroundTransparency = 0.5
+timerLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+timerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+timerLabel.Font = Enum.Font.SourceSansBold
+timerLabel.TextScaled = true
+timerLabel.Parent = screenGui
+
+-- ==============================
+-- 45-MINUTE TIMER WITH GUI
+-- ==============================
+local totalTime = 2700 -- 45 minutes in seconds
+
+task.spawn(function()
+    while totalTime > 0 do
+        local minutes = math.floor(totalTime / 60)
+        local seconds = totalTime % 60
+        timerLabel.Text = string.format("Auto-rejoin in %02d:%02d", minutes, seconds)
+        task.wait(1)
+        totalTime = totalTime - 1
+    end
+
+    TeleportService:Teleport(placeId, player)
+end)
+
+-- ==============================
+-- AUTO REJOIN IF KICKED / ERROR
+-- ==============================
+task.spawn(function()
+    while true do
+        task.wait(3)
+        local promptGui = CoreGui:FindFirstChild("RobloxPromptGui")
+        if promptGui then
+            local overlay = promptGui:FindFirstChild("promptOverlay")
+            if overlay then
+                local errorPrompt = overlay:FindFirstChild("ErrorPrompt")
+                if errorPrompt and errorPrompt.Visible then
+                    TeleportService:Teleport(placeId, player)
+                end
+            end
+        end
+    end
+end)
